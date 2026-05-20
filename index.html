@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geoportal WebGIS Profissional</title>
+    
+    <!-- Google Fonts: Outfit e Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- FontAwesome para Ícones -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <!-- Leaflet Draw CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css"/>
+    
+    <!-- Estilo Customizado Premium -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Tela de Boas-Vindas / Splash Screen (Oculta por padrão a pedido do usuário) -->
+    <div id="welcome-screen" class="welcome-screen" style="display: none;">
+        <div class="welcome-card">
+            <div class="logo-area">
+                <i class="fa-solid fa-earth-americas neon-globe"></i>
+                <h1>GEOPORTAL <span>WEBGIS</span></h1>
+                <p>Plataforma Profissional de Análise e Visualização Espacial</p>
+            </div>
+            
+            <div id="drop-zone" class="drop-zone">
+                <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                <h3>Arraste e solte seus arquivos ou pastas aqui</h3>
+                <p>Suporta GeoJSON, KML, GPX, Shapefiles (.zip) e CSV</p>
+                
+                <div class="upload-buttons">
+                    <label class="btn btn-primary" for="folder-input">
+                        <i class="fa-solid fa-folder-open"></i> Selecionar Pasta
+                    </label>
+                    <input type="file" id="folder-input" webkitdirectory directory multiple style="display: none;">
+                    
+                    <label class="btn btn-secondary" for="files-input">
+                        <i class="fa-solid fa-file-import"></i> Selecionar Arquivos
+                    </label>
+                    <input type="file" id="files-input" multiple style="display: none;">
+                </div>
+            </div>
+            
+            <div class="quick-load-section">
+                <p>Ou comece carregando as camadas locais da sua pasta:</p>
+                <button id="btn-quick-load" class="btn btn-accent">
+                    <i class="fa-solid fa-map-location-dot"></i> Carregar Ipanguaçu (ipanguacu.geojson)
+                </button>
+            </div>
+            
+            <div class="welcome-footer">
+                <p>Desenvolvido com tecnologia de ponta GIS client-side • Sem necessidade de instalação</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interface Principal do WebGIS (Visível diretamente ao carregar) -->
+    <div id="app-container" class="app-container" style="display: flex;">
+        
+        <!-- Cabeçalho (Header) -->
+        <header class="app-header">
+            <div class="header-brand">
+                <i class="fa-solid fa-earth-americas brand-icon"></i>
+                <h2>GEOPORTAL <span>WEBGIS</span></h2>
+            </div>
+            
+            <!-- Barra de Busca Nominatim -->
+            <div class="search-bar-container">
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input type="text" id="search-address" placeholder="Buscar endereço ou coordenadas...">
+                    <button id="btn-search-address" class="btn-search">Buscar</button>
+                </div>
+                <div id="search-results" class="search-results-dropdown" style="display: none;"></div>
+            </div>
+
+            <div class="header-controls">
+                <div class="coordinates-display">
+                    <span id="coords-val">Lat: 0.000000, Lon: 0.000000</span>
+                </div>
+                <button id="btn-open-dashboard" class="btn-icon" title="Dashboard Estatístico">
+                    <i class="fa-solid fa-chart-pie"></i>
+                </button>
+                <button id="btn-reset-welcome" class="btn-icon" title="Carregar mais camadas">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Área Principal (Mapa e Sidebar) -->
+        <main class="app-main">
+            
+            <!-- Painel Lateral (Sidebar) -->
+            <aside id="sidebar" class="sidebar">
+                <div class="sidebar-toggle" id="btn-toggle-sidebar">
+                    <i class="fa-solid fa-chevron-left" id="sidebar-toggle-icon"></i>
+                </div>
+                
+                <div class="sidebar-content">
+                    
+                    <!-- Aba/Secção 1: Camadas -->
+                    <div class="sidebar-section active">
+                        <div class="section-header">
+                            <i class="fa-solid fa-layer-group"></i>
+                            <h3>Gerenciador de Camadas</h3>
+                            <button id="btn-add-layer-sidebar" class="btn-sm-icon" title="Importar novas camadas">
+                                <i class="fa-solid fa-plus-circle" style="font-size: 16px;"></i>
+                            </button>
+                        </div>
+                        <div class="section-body">
+                            <div class="layer-list" id="layer-list">
+                                <!-- Camadas serão renderizadas aqui dinamicamente -->
+                                <div class="no-layers-placeholder">Nenhuma camada carregada</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Aba/Secção 2: Ferramentas de Desenho e Medição -->
+                    <div class="sidebar-section">
+                        <div class="section-header">
+                            <i class="fa-solid fa-ruler-combined"></i>
+                            <h3>Desenho e Medição</h3>
+                        </div>
+                        <div class="section-body">
+                            <p class="section-desc">Utilize as ferramentas de desenho no mapa ou os botões rápidos abaixo para realizar medições precisas:</p>
+                            <div class="draw-tools-grid">
+                                <button id="tool-draw-point" class="btn-tool"><i class="fa-solid fa-location-pin"></i> Ponto</button>
+                                <button id="tool-draw-polyline" class="btn-tool"><i class="fa-solid fa-route"></i> Linha (Distância)</button>
+                                <button id="tool-draw-polygon" class="btn-tool"><i class="fa-solid fa-draw-polygon"></i> Polígono (Área)</button>
+                                <button id="tool-clear-draw" class="btn-tool btn-tool-danger"><i class="fa-solid fa-trash-can"></i> Limpar Desenhos</button>
+                            </div>
+                            <div id="measurement-results" class="measurement-box" style="display: none;">
+                                <h4>Medições Ativas:</h4>
+                                <div id="measurement-details">Nenhuma medição realizada.</div>
+                            </div>
+                            <div class="export-drawings-box">
+                                <button id="btn-export-drawings" class="btn btn-secondary btn-block">
+                                    <i class="fa-solid fa-download"></i> Exportar Desenhos (GeoJSON)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Aba/Secção 3: Geoprocessamento / Análise Espacial -->
+                    <div class="sidebar-section">
+                        <div class="section-header">
+                            <i class="fa-solid fa-gears"></i>
+                            <h3>Análise Espacial</h3>
+                        </div>
+                        <div class="section-body">
+                            <div class="analysis-tool-item">
+                                <h4><i class="fa-solid fa-circle-nodes"></i> Buffer (Área de Influência)</h4>
+                                <p class="section-desc">Crie zonas de amortecimento ao redor de qualquer feição geométrica.</p>
+                                <div class="form-group">
+                                    <label for="buffer-distance">Distância do Raio:</label>
+                                    <div class="input-unit-wrapper">
+                                        <input type="number" id="buffer-distance" value="100" min="1">
+                                        <select id="buffer-unit">
+                                            <option value="meters">Metros</option>
+                                            <option value="kilometers">Quilômetros</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <button id="btn-run-buffer" class="btn btn-primary btn-block">
+                                    <i class="fa-solid fa-circle-dot"></i> Gerar Buffer
+                                </button>
+                            </div>
+                            
+                            <hr class="section-divider">
+
+                            <div class="analysis-tool-item">
+                                <h4><i class="fa-solid fa-bullseye"></i> Calcular Centróides</h4>
+                                <p class="section-desc">Gere pontos centrais a partir dos polígonos das feições carregadas.</p>
+                                <button id="btn-run-centroid" class="btn btn-primary btn-block">
+                                    <i class="fa-solid fa-crosshairs"></i> Gerar Centróides
+                                </button>
+                            </div>
+
+                            <hr class="section-divider">
+
+                            <div class="analysis-tool-item">
+                                <h4><i class="fa-solid fa-vector-square"></i> Calcular Envoltória (BBox)</h4>
+                                <p class="section-desc">Gere a caixa envolvente limite (Bounding Box) da camada selecionada.</p>
+                                <button id="btn-run-bbox" class="btn btn-primary btn-block">
+                                    <i class="fa-solid fa-expand"></i> Criar Envoltória
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </aside>
+
+            <!-- Container do Mapa -->
+            <div id="map" class="map-container"></div>
+            
+            <!-- Legenda e Informações Rápidas -->
+            <div class="map-overlay-info" id="map-legend">
+                <h4 class="legend-title">Base Maps</h4>
+                <div class="basemap-grid">
+                    <button class="basemap-btn active" data-basemap="osm" title="OpenStreetMap">
+                        <i class="fa-solid fa-map"></i><span>OSM</span>
+                    </button>
+                    <button class="basemap-btn" data-basemap="carto-light" title="CartoDB Light">
+                        <i class="fa-regular fa-map"></i><span>Light</span>
+                    </button>
+                    <button class="basemap-btn" data-basemap="carto-dark" title="CartoDB Dark">
+                        <i class="fa-solid fa-cloud-moon"></i><span>Dark</span>
+                    </button>
+                    <button class="basemap-btn" data-basemap="satellite" title="Satélite">
+                        <i class="fa-solid fa-images"></i><span>Satélite</span>
+                    </button>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Painel da Tabela de Atributos (Inferior Retrátil) -->
+        <footer id="attribute-table-panel" class="attribute-table-panel collapsed">
+            <div class="table-header">
+                <div class="table-title">
+                    <i class="fa-solid fa-table"></i>
+                    <h3>Tabela de Atributos: <span id="table-active-layer-name">Nenhuma Camada</span></h3>
+                </div>
+                <div class="table-controls">
+                    <div class="table-search">
+                        <i class="fa-solid fa-filter"></i>
+                        <input type="text" id="table-search-input" placeholder="Filtrar dados...">
+                    </div>
+                    <button id="btn-zoom-selected" class="btn-sm btn-secondary" title="Zoom nas feições selecionadas">
+                        <i class="fa-solid fa-arrows-to-eye"></i> Centralizar
+                    </button>
+                    <button id="btn-export-table-csv" class="btn-sm btn-secondary" title="Exportar tabela para CSV">
+                        <i class="fa-solid fa-file-csv"></i> Exportar
+                    </button>
+                    <button id="btn-toggle-table" class="btn-sm-icon" title="Minimizar/Expandir Tabela">
+                        <i class="fa-solid fa-chevron-up" id="table-toggle-icon"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="table-body">
+                <div class="table-responsive">
+                    <table id="attribute-table" class="attribute-table">
+                        <thead>
+                            <tr>
+                                <th>Selecione uma camada para carregar a tabela</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Nenhum dado ativo.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Modal do Dashboard Estatístico (Suporta painel genérico e painel customizado CAR) -->
+    <div id="dashboard-modal" class="modal">
+        <div class="modal-content dashboard-modal-content">
+            <div class="modal-header">
+                <div class="modal-title-wrapper">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <h2 id="dashboard-modal-title">Dashboard de Estatísticas</h2>
+                </div>
+                <span class="close-modal" id="btn-close-dashboard">&times;</span>
+            </div>
+            
+            <!-- 1. Grid Geral (Camadas Genéricas) -->
+            <div class="modal-body dashboard-grid" id="generic-dashboard-view">
+                <div class="dashboard-controls-panel">
+                    <div class="form-group">
+                        <label for="chart-layer-select">Selecione a Camada:</label>
+                        <select id="chart-layer-select">
+                            <option value="">-- Escolha uma camada --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="chart-attribute-select">Selecione o Atributo (Coluna):</label>
+                        <select id="chart-attribute-select" disabled>
+                            <option value="">-- Escolha um atributo --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="chart-type-select">Tipo de Gráfico:</label>
+                        <select id="chart-type-select">
+                            <option value="bar">Gráfico de Barra</option>
+                            <option value="pie">Gráfico de Pizza (Categorias)</option>
+                            <option value="doughnut">Rosca</option>
+                            <option value="line">Gráfico de Linha</option>
+                        </select>
+                    </div>
+                    <button id="btn-generate-chart" class="btn btn-accent btn-block" disabled>
+                        <i class="fa-solid fa-chart-simple"></i> Gerar Gráfico
+                    </button>
+                </div>
+                <div class="dashboard-chart-area">
+                    <div id="chart-placeholder" class="chart-placeholder">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <p>Selecione uma camada e uma coluna numérica ou categórica para gerar estatísticas visuais automáticas.</p>
+                    </div>
+                    <div id="chart-canvas-container" style="display: none; position: relative; height:100%; width:100%;">
+                        <canvas id="analytics-chart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Dashboard Customizado CAR (Módulos Fiscais, Status de Análise e Área) -->
+            <div class="modal-body car-dashboard-view" id="car-dashboard-view" style="display: none;">
+                <!-- Cards de Indicadores (Métricas CAR) -->
+                <div class="metric-cards-grid">
+                    <div class="metric-card cyan-card">
+                        <div class="metric-icon"><i class="fa-solid fa-house-chimney"></i></div>
+                        <div class="metric-details">
+                            <span class="metric-label">Total de Imóveis</span>
+                            <span id="car-stat-total" class="metric-value">0</span>
+                        </div>
+                    </div>
+                    <div class="metric-card emerald-card">
+                        <div class="metric-icon"><i class="fa-solid fa-chart-area"></i></div>
+                        <div class="metric-details">
+                            <span class="metric-label">Área Total (Hectares)</span>
+                            <span id="car-stat-area" class="metric-value">0 ha</span>
+                        </div>
+                    </div>
+                    <div class="metric-card orange-card">
+                        <div class="metric-icon"><i class="fa-solid fa-scale-balanced"></i></div>
+                        <div class="metric-details">
+                            <span class="metric-label">Módulo Fiscal Médio</span>
+                            <span id="car-stat-mf" class="metric-value">0 MF</span>
+                        </div>
+                    </div>
+                    <div class="metric-card purple-card">
+                        <div class="metric-icon"><i class="fa-solid fa-list-check"></i></div>
+                        <div class="metric-details">
+                            <span class="metric-label">Imóveis Analisados</span>
+                            <span id="car-stat-analyzed" class="metric-value">0%</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Grid de Gráficos CAR -->
+                <div class="car-charts-grid">
+                    <div class="chart-card">
+                        <h4><i class="fa-solid fa-chart-pie"></i> Imóveis por Status de Análise</h4>
+                        <div class="chart-wrapper-modal">
+                            <canvas id="car-chart-status"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <h4><i class="fa-solid fa-chart-column"></i> Divisão por Módulos Fiscais (MF)</h4>
+                        <div class="chart-wrapper-modal">
+                            <canvas id="car-chart-mf-class"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card full-width-chart">
+                        <h4><i class="fa-solid fa-chart-line"></i> Área Acumulada por Status de Análise (ha)</h4>
+                        <div class="chart-wrapper-modal">
+                            <canvas id="car-chart-area-status"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Importação de Camadas pela Barra Lateral -->
+    <div id="import-modal" class="modal">
+        <div class="modal-content style-modal-content">
+            <div class="modal-header">
+                <div class="modal-title-wrapper">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <h2>Importar Camadas Locais</h2>
+                </div>
+                <span class="close-modal" id="btn-close-import">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="drop-zone" id="modal-drop-zone" style="padding: 30px 15px; margin-bottom: 0;">
+                    <i class="fa-solid fa-folder-plus upload-icon" style="font-size: 40px; margin-bottom: 10px;"></i>
+                    <h3 style="font-size: 15px; margin-bottom: 4px;">Arraste e solte arquivos ou pastas</h3>
+                    <p style="font-size: 11px; margin-bottom: 20px; color: var(--text-muted);">GeoJSON, KML, GPX, Shapefiles (.zip) ou CSV</p>
+                    
+                    <div class="upload-buttons">
+                        <label class="btn btn-primary" for="modal-folder-input" style="padding: 8px 16px; font-size: 13px;">
+                            <i class="fa-solid fa-folder-open"></i> Carregar Pasta
+                        </label>
+                        <input type="file" id="modal-folder-input" webkitdirectory directory multiple style="display: none;">
+                        
+                        <label class="btn btn-secondary" for="modal-files-input" style="padding: 8px 16px; font-size: 13px;">
+                            <i class="fa-solid fa-file-import"></i> Arquivos
+                        </label>
+                        <input type="file" id="modal-files-input" multiple style="display: none;">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Configuração de Cores / Estilos da Camada -->
+    <div id="style-modal" class="modal">
+        <div class="modal-content style-modal-content">
+            <div class="modal-header">
+                <div class="modal-title-wrapper">
+                    <i class="fa-solid fa-palette"></i>
+                    <h2>Estilo da Camada: <span id="style-modal-layer-name">Nome</span></h2>
+                </div>
+                <span class="close-modal" id="btn-close-style">&times;</span>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="style-layer-id">
+                
+                <div class="style-form-grid">
+                    <div class="form-group">
+                        <label for="style-fill-color">Cor de Preenchimento:</label>
+                        <div class="color-picker-wrapper">
+                            <input type="color" id="style-fill-color" value="#00e5ff">
+                            <input type="text" id="style-fill-color-hex" class="hex-text" value="#00e5ff" readonly>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="style-stroke-color">Cor do Contorno:</label>
+                        <div class="color-picker-wrapper">
+                            <input type="color" id="style-stroke-color" value="#ffffff">
+                            <input type="text" id="style-stroke-color-hex" class="hex-text" value="#ffffff" readonly>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="style-fill-opacity">Opacidade do Preenchimento:</label>
+                        <div class="range-wrapper">
+                            <input type="range" id="style-fill-opacity" min="0" max="1" step="0.1" value="0.5">
+                            <span id="val-fill-opacity">50%</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="style-stroke-weight">Espessura do Contorno (px):</label>
+                        <div class="range-wrapper">
+                            <input type="range" id="style-stroke-weight" min="1" max="10" step="1" value="2">
+                            <span id="val-stroke-weight">2px</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group point-styling-group" style="display: none;">
+                        <label for="style-point-radius">Raio do Ponto (médida):</label>
+                        <div class="range-wrapper">
+                            <input type="range" id="style-point-radius" min="3" max="25" step="1" value="6">
+                            <span id="val-point-radius">6px</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <button id="btn-cancel-style" class="btn btn-secondary">Cancelar</button>
+                    <button id="btn-apply-style" class="btn btn-primary">Aplicar Estilos</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bibliotecas Externas via CDNs -->
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Leaflet Draw JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    
+    <!-- Turf.js para Análises Geoespaciais -->
+    <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+    
+    <!-- Chart.js para o Dashboard -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- PapaParse para arquivos CSV -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    
+    <!-- shpjs para Shapefiles comprimidos (.zip) -->
+    <script src="https://unpkg.com/shpjs@latest/dist/shp.js"></script>
+    
+    <!-- togeojson para arquivos KML e GPX -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/togeojson/0.16.0/togeojson.min.js"></script>
+
+    <!-- Código Javascript do Aplicativo -->
+    <script src="app.js"></script>
+</body>
+</html>
